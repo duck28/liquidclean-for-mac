@@ -14,6 +14,7 @@ public struct SystemJunkView: View {
                     Text("System Junk & Logs")
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
+                        .singleLine(minimumScale: 0.75)
                     
                     Text("Reclaim disk space taken by user application caches, crash logs, and browser storage.")
                         .font(.system(size: 13, weight: .medium))
@@ -30,7 +31,7 @@ public struct SystemJunkView: View {
             .padding(.top, 24)
             
             // Category Filter Pills
-            HStack(spacing: 12) {
+            FlowLayout(spacing: 10, rowSpacing: 10) {
                 ForEach(availableCategories) { cat in
                     filterPill(for: cat)
                 }
@@ -46,6 +47,7 @@ public struct SystemJunkView: View {
                 Text("\(selectedCount) of \(items.count) selected (\(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file)))")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.75))
+                    .singleLine()
                 
                 Spacer()
                 
@@ -99,15 +101,12 @@ public struct SystemJunkView: View {
                     .font(.system(size: 12, weight: .bold))
                 Text(cat.rawValue)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .noWrap()
                 if size > 0 {
-                    Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
-                        .font(.system(size: 10, weight: .heavy, design: .rounded))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(Capsule())
+                    SizeBadge(ByteCountFormatter.string(fromByteCount: size, countStyle: .file), fill: Color.white.opacity(0.2))
                 }
             }
+            .fixedSize()
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .foregroundStyle(isSelected ? .white : .white.opacity(0.65))
@@ -141,6 +140,7 @@ public struct SystemJunkView: View {
                 Text(item.name)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
+                    .singleLine(minimumScale: 1)
                 
                 Text(item.path)
                     .font(.system(size: 11, design: .monospaced))
@@ -153,7 +153,9 @@ public struct SystemJunkView: View {
             
             Text(item.formattedSize)
                 .font(.system(size: 13, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(.white)
+                .noWrap()
                 .frame(minWidth: 70, alignment: .trailing)
             
             Button {

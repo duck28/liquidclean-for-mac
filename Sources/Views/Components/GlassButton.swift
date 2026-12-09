@@ -9,22 +9,29 @@ public struct GlassButton: View {
     
     let title: String
     let icon: String?
-    let style: Style
+    private let explicitStyle: Style?
     let action: () -> Void
     
+    @AppStorage(AppTheme.storageKey) private var themeRaw: String = AppTheme.liquid.rawValue
+    @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
     @State private var isPressed = false
     
     public init(
         _ title: String,
         icon: String? = nil,
-        style: Style = .primary(colors: [Color(red: 0.98, green: 0.25, blue: 0.65), Color(red: 0.55, green: 0.15, blue: 0.95)]),
+        style: Style? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
         self.icon = icon
-        self.style = style
+        self.explicitStyle = style
         self.action = action
+    }
+    
+    /// Buttons without an explicit style follow the selected theme's accent.
+    private var style: Style {
+        explicitStyle ?? .primary(colors: (AppTheme(rawValue: themeRaw) ?? .liquid).accentColors)
     }
     
     public var body: some View {
@@ -36,7 +43,9 @@ public struct GlassButton: View {
                 }
                 Text(title)
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .noWrap()
             }
+            .fixedSize()
             .foregroundStyle(.white)
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
@@ -64,6 +73,7 @@ public struct GlassButton: View {
             .scaleEffect(isPressed ? 0.96 : (isHovered ? 1.03 : 1.0))
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
             .animation(.spring(response: 0.2, dampingFraction: 0.8), value: isPressed)
+            .opacity(isEnabled ? 1.0 : 0.5)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

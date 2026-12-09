@@ -34,11 +34,13 @@ public struct MetricGaugeView: View {
                     Text(title)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.85))
+                        .singleLine()
                 }
                 Spacer()
                 Text("\(Int(percentage * 100))%")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(gradient.first ?? .white)
+                    .noWrap()
             }
             
             // Progress Bar
@@ -47,11 +49,14 @@ public struct MetricGaugeView: View {
             HStack {
                 Text(valueText)
                     .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(.white)
+                    .noWrap()
                 Spacer()
                 Text(subtitle)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.5))
+                    .singleLine()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

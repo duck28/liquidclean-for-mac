@@ -7,10 +7,12 @@ A free, open-source Mac cleaner written in Swift and SwiftUI, with a liquid glas
 - **Smart Scan:** scans application caches, logs, crash reports, developer caches, browser data and the Trash in one go, then lets you review every item before cleaning.
 - **System junk:** Mail downloads and attachments, diagnostic reports, QuickLook and font caches, Music/TV/Podcasts/App Store caches, old iOS and iPadOS firmware (IPSW), and interrupted downloads (`.download`, `.crdownload`, `.part`).
 - **Developer junk:** Xcode DerivedData and iOS Device Support, Homebrew downloads, and CocoaPods, npm, pnpm, yarn, cargo, Gradle, pip and uv caches.
-- **Time Machine local snapshots:** lists the APFS restore points macOS keeps on the disk, shows purgeable space, and thins or deletes them with `tmutil`.
+- **Time Machine local snapshots:** lists the APFS restore points on the disk (Time Machine and macOS system snapshots), deletes one or all Time Machine snapshots with `tmutil` (asking for an administrator password when needed), and explains the purgeable space macOS manages itself.
+- **AI models:** finds the local models of LM Studio, Ollama, Hermes Agent, Bionic, Hugging Face, Jan and GPT4All, shows their size, format, quantization and when they were last used, and removes the ones you no longer need (Ollama models through `ollama rm`).
 - **App uninstaller:** removes an app from `/Applications` together with its leftovers in Application Support, Caches, Preferences, Saved Application State and WebKit.
 - **Large and old files:** finds big disk images, archives, videos and documents in your home folder.
 - **Memory and disk:** live RAM breakdown (active, inactive, wired, compressed, free), a **Free Up RAM** button and disk usage.
+- **Themes and updates:** five color themes (Liquid, Ocean, Aurora, Sunset, Graphite), and a daily check for new GitHub releases that you can turn off in Settings.
 - **Safety first:** a built-in whitelist never touches `~/.ssh`, GPG keys, keychains, iCloud Drive or macOS system files. A first-launch assistant checks permissions and asks whether cleaned files go to the Trash or are deleted.
 
 ## Download and install
@@ -39,7 +41,7 @@ On macOS 14 you can also right-click the app and choose **Open**.
 Every release file is attested by the GitHub Actions run that built it ([build provenance](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)). With the [GitHub CLI](https://cli.github.com):
 
 ```bash
-gh attestation verify LiquidClean-1.0.0-mac.dmg --repo duck28/liquidclean-for-mac
+gh attestation verify LiquidClean-1.1.0-mac.dmg --repo duck28/liquidclean-for-mac
 ```
 
 ## Build from source

@@ -26,6 +26,8 @@ public struct MainContainerView: View {
                         TimeMachineView(viewModel: viewModel)
                     case .developerJunk:
                         DeveloperJunkView(viewModel: viewModel)
+                    case .aiModels:
+                        AIModelsView(viewModel: viewModel)
                     case .largeFiles:
                         LargeFilesView(viewModel: viewModel)
                     case .uninstaller:
@@ -47,6 +49,9 @@ public struct MainContainerView: View {
                     .zIndex(100)
             }
         }
-        .frame(minWidth: 980, minHeight: 650)
+        .frame(minWidth: 1020, minHeight: 650)
+        .task {
+            await UpdateChecker.shared.checkIfDue()
+        }
     }
 }

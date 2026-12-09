@@ -12,6 +12,7 @@ public struct DeveloperJunkView: View {
                         Text("Developer Junk & Caches")
                             .font(.system(size: 26, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
+                            .singleLine(minimumScale: 0.75)
                         
                         Text("DEV")
                             .font(.system(size: 10, weight: .heavy, design: .rounded))
@@ -44,6 +45,7 @@ public struct DeveloperJunkView: View {
                 Text("\(devItems.count) developer directories found • \(ByteCountFormatter.string(fromByteCount: totalDevSize, countStyle: .file)) cleanable")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.85))
+                    .singleLine()
                 
                 Spacer()
                 
@@ -108,6 +110,7 @@ public struct DeveloperJunkView: View {
                 Text(item.name)
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
+                    .singleLine(minimumScale: 1)
                 
                 Text(item.path)
                     .font(.system(size: 11, design: .monospaced))
@@ -120,7 +123,9 @@ public struct DeveloperJunkView: View {
             
             Text(item.formattedSize)
                 .font(.system(size: 15, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(.white)
+                .noWrap()
                 .frame(minWidth: 80, alignment: .trailing)
             
             Button {

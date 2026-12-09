@@ -154,13 +154,60 @@ public final class AppViewModel: ObservableObject {
     }
     
     // MARK: - Scan Time Machine Snapshots
+    @Published public var isLoadingSnapshots: Bool = false
+    
     public func scanTimeMachineSnapshots() {
+        Task { await reloadSnapshots() }
+    }
+    
+    public func reloadSnapshots() async {
+        isLoadingSnapshots = true
         self.purgeableSpaceBytes = timeMachineManager.fetchPurgeableSpace()
+        self.timeMachineSnapshots = await timeMachineManager.listLocalSnapshots()
+        self.purgeableSpaceBytes = timeMachineManager.fetchPurgeableSpace()
+        isLoadingSnapshots = false
+    }
+    
+    /// Local Time Machine snapshots that LiquidClean can remove.
+    public var removableSnapshotCount: Int {
+        timeMachineSnapshots.filter(\.isRemovable).count
+    }
+    
+    // MARK: - AI Models
+    @Published public var aiModels: [AIModel] = []
+    @Published public var aiSources: [AIToolSource] = []
+    @Published public var isScanningAIModels: Bool = false
+    @Published public var hasScannedAIModels: Bool = false
+    
+    public func scanAIModels() {
+        guard !isScanningAIModels else { return }
+        isScanningAIModels = true
         Task {
-            let snapshots = await timeMachineManager.listLocalSnapshots()
-            self.timeMachineSnapshots = snapshots
-            self.purgeableSpaceBytes = self.timeMachineManager.fetchPurgeableSpace()
+            let scanner = AIModelScanner.shared
+            self.aiSources = scanner.detectedSources()
+            let found = await scanner.scanAll()
+            let selected = Set(self.aiModels.filter(\.isSelected).map(\.id))
+            self.aiModels = found.map { model in
+                var m = model
+                m.isSelected = selected.contains(model.id)
+                return m
+            }
+            self.isScanningAIModels = false
+            self.hasScannedAIModels = true
         }
+    }
+    
+    public func toggleAIModelSelection(id: String) {
+        guard let idx = aiModels.firstIndex(where: { $0.id == id }) else { return }
+        aiModels[idx].isSelected.toggle()
+    }
+    
+    public func removeAIModels(_ models: [AIModel]) async -> AIModelScanner.RemovalResult {
+        let result = await AIModelScanner.shared.remove(models, moveToTrash: moveToTrashOnly)
+        let removed = Set(result.removed)
+        aiModels.removeAll { removed.contains($0.id) }
+        refreshSystemStats()
+        return result
     }
     
     // MARK: - Scan Large Files

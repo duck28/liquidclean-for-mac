@@ -11,7 +11,7 @@ struct LiquidCleanApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 1040, height: 700)
+        .defaultSize(width: 1100, height: 720)
     }
 }
 

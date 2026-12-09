@@ -12,6 +12,7 @@ public struct UninstallerView: View {
                     Text("App Uninstaller & Leftovers")
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
+                        .singleLine(minimumScale: 0.75)
                     
                     Text("Completely remove applications along with all their hidden cache, preferences, and support files.")
                         .font(.system(size: 13, weight: .medium))
@@ -100,6 +101,7 @@ public struct UninstallerView: View {
                                 Text(app.formattedTotalSize)
                                     .font(.system(size: 11))
                                     .foregroundStyle(.white.opacity(0.55))
+                                    .noWrap()
                             }
                             
                             Spacer()
@@ -139,14 +141,17 @@ public struct UninstallerView: View {
                     Text(app.name)
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
+                        .singleLine()
                     
                     Text("\(app.bundleIdentifier ?? "No Bundle ID") • Version \(app.version ?? "1.0")")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.55))
+                        .singleLine(minimumScale: 1, truncation: .middle)
                     
                     Text("Total Disk Footprint: \(app.formattedTotalSize)")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Color(red: 0.75, green: 0.40, blue: 1.0))
+                        .singleLine()
                 }
                 
                 Spacer()
@@ -184,7 +189,9 @@ public struct UninstallerView: View {
                         Spacer()
                         Text(ByteCountFormatter.string(fromByteCount: app.appBinarySize, countStyle: .file))
                             .font(.system(size: 12, weight: .bold))
+                            .monospacedDigit()
                             .foregroundStyle(.white)
+                            .noWrap()
                     }
                     .padding(10)
                     .background(Color.white.opacity(0.04))
@@ -199,6 +206,7 @@ public struct UninstallerView: View {
                                 Text(item.name)
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(.white)
+                                    .singleLine(minimumScale: 1)
                                 Text(item.path)
                                     .font(.system(size: 10, design: .monospaced))
                                     .foregroundStyle(.white.opacity(0.45))
@@ -207,7 +215,9 @@ public struct UninstallerView: View {
                             Spacer()
                             Text(item.formattedSize)
                                 .font(.system(size: 12, weight: .bold))
+                                .monospacedDigit()
                                 .foregroundStyle(.white)
+                                .noWrap()
                         }
                         .padding(10)
                         .background(Color.white.opacity(0.04))

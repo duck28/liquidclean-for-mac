@@ -15,6 +15,7 @@ public struct LargeFilesView: View {
                     Text("Large & Old Files")
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
+                        .singleLine(minimumScale: 0.75)
                     
                     Text("Uncover large files, forgotten downloads, and disk images hoarding your storage.")
                         .font(.system(size: 13, weight: .medium))
@@ -31,7 +32,8 @@ public struct LargeFilesView: View {
             .padding(.top, 24)
             
             // Filters Bar
-            HStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                FlowLayout(spacing: 10, rowSpacing: 8) {
                 ForEach(kindFilters, id: \.self) { kind in
                     Button {
                         selectedKind = kind
@@ -39,6 +41,7 @@ public struct LargeFilesView: View {
                         Text(kind)
                             .font(.system(size: 12, weight: selectedKind == kind ? .bold : .medium, design: .rounded))
                             .foregroundStyle(selectedKind == kind ? .white : .white.opacity(0.65))
+                            .noWrap()
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
                             .background {
@@ -52,8 +55,10 @@ public struct LargeFilesView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 
-                Spacer()
+                Spacer(minLength: 8)
                 
                 let selectedFiles = filteredFiles.filter { $0.isSelected }
                 if !selectedFiles.isEmpty {
@@ -122,6 +127,7 @@ public struct LargeFilesView: View {
                     Text(file.itemDescription ?? "File")
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.5))
+                        .noWrap()
                     
                     Text("•")
                         .foregroundStyle(.white.opacity(0.3))
@@ -129,6 +135,7 @@ public struct LargeFilesView: View {
                     Text(file.formattedDate)
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.4))
+                        .noWrap()
                 }
             }
             
@@ -136,7 +143,9 @@ public struct LargeFilesView: View {
             
             Text(file.formattedSize)
                 .font(.system(size: 14, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(.white)
+                .noWrap()
             
             Button {
                 file.revealInFinder()

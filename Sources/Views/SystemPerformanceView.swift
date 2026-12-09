@@ -12,6 +12,7 @@ public struct SystemPerformanceView: View {
                         Text("System Performance & Health")
                             .font(.system(size: 26, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
+                            .singleLine(minimumScale: 0.75)
                         
                         Text("Real-time telemetry of memory pressure, physical RAM allocation, and storage.")
                             .font(.system(size: 13, weight: .medium))
@@ -162,11 +163,13 @@ public struct SystemPerformanceView: View {
                 Text(label)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.65))
-                    .lineLimit(1)
+                    .singleLine(minimumScale: 0.85)
             }
             Text(value)
                 .font(.system(size: 16, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(.white)
+                .singleLine(minimumScale: 0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -189,12 +192,12 @@ public struct SystemPerformanceView: View {
                 Text(label)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.65))
-                    .lineLimit(1)
+                    .singleLine(minimumScale: 0.85)
             }
             Text(value)
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-                .lineLimit(1)
+                .singleLine(minimumScale: 0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)

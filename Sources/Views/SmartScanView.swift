@@ -11,6 +11,7 @@ public struct SmartScanView: View {
                     Text("Smart Cleanup")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
+                        .singleLine(minimumScale: 0.75)
                     
                     Text("Analyze system junk, developer artifacts, and reclaim disk space")
                         .font(.system(size: 14, weight: .medium))
@@ -132,18 +133,19 @@ public struct SmartScanView: View {
             }
             
             // Time Machine Snapshot Notice Banner if purgeable space exists
-            if viewModel.purgeableSpaceBytes > 0 || !viewModel.timeMachineSnapshots.isEmpty {
+            if viewModel.removableSnapshotCount > 0 {
                 HStack(spacing: 14) {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Color(red: 0.98, green: 0.65, blue: 0.20))
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Time Machine APFS Snapshots Detected")
+                        Text("Local Time Machine Snapshots Found")
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white)
+                            .singleLine()
                         
-                        Text("\(ByteCountFormatter.string(fromByteCount: viewModel.purgeableSpaceBytes, countStyle: .file)) purgeable storage in local restore points.")
+                        Text("\(viewModel.removableSnapshotCount) local restore point\(viewModel.removableSnapshotCount == 1 ? "" : "s") on your startup disk can be removed.")
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.65))
                     }
@@ -189,7 +191,9 @@ public struct SmartScanView: View {
                 if size > 0 {
                     Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
                         .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundStyle(.white)
+                        .noWrap()
                 } else if viewModel.isScanning {
                     ProgressView()
                         .controlSize(.small)
@@ -204,6 +208,7 @@ public struct SmartScanView: View {
                 Text(category.rawValue)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
+                    .singleLine()
                 
                 Text(category.subtitle)
                     .font(.system(size: 12, weight: .regular))
@@ -216,6 +221,7 @@ public struct SmartScanView: View {
                     Text("\(count) items selected")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(category.primaryColor)
+                        .singleLine()
                     
                     Spacer()
                     

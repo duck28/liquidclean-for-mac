@@ -2,19 +2,31 @@ import Foundation
 
 public enum TimeMachineError: LocalizedError, Sendable {
     case executionFailed(String)
-    
+    case cancelled
+
     public var errorDescription: String? {
         switch self {
         case .executionFailed(let msg): return msg
+        case .cancelled: return "Cancelled."
         }
     }
 }
 
+/// Local APFS snapshots and macOS purgeable storage.
+///
+/// Two different things are easy to mix up here:
+/// - Local Time Machine snapshots (com.apple.TimeMachine.*). LiquidClean can list and delete them with tmutil.
+/// - "Purgeable" storage: the gap between the space available for important usage and the plain free space.
+///   macOS fills it with caches, optimised iCloud files and snapshots, and frees it by itself when space runs low.
+///   Deleting snapshots only shrinks it when snapshots are part of it, so it is shown for information only.
 public final class TimeMachineManager: @unchecked Sendable {
     public static let shared = TimeMachineManager()
-    
+
+    private static let volumes = ["/", "/System/Volumes/Data"]
+    private static let tmPrefix = "com.apple.TimeMachine."
+
     public init() {}
-    
+
     public func fetchPurgeableSpace() -> Int64 {
         let rootURL = URL(fileURLWithPath: "/")
         guard let values = try? rootURL.resourceValues(forKeys: [
@@ -23,174 +35,139 @@ public final class TimeMachineManager: @unchecked Sendable {
         ]) else {
             return 0
         }
-        
         let normal = Int64(values.volumeAvailableCapacity ?? 0)
         let important = values.volumeAvailableCapacityForImportantUsage ?? 0
-        let purgeable = max(0, important - normal)
-        return purgeable
+        return max(0, important - normal)
     }
-    
+
+    /// All local snapshots on the boot volume group, Time Machine ones first (newest first).
     public func listLocalSnapshots() async -> [TimeMachineSnapshot] {
-        return await Task.detached(priority: .userInitiated) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-            process.arguments = ["listlocalsnapshotdates", "/"]
-            
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = Pipe()
-            
-            do {
-                try process.run()
-                process.waitUntilExit()
-                
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                guard let output = String(data: data, encoding: .utf8) else { return [] }
-                
-                var snapshots: [TimeMachineSnapshot] = []
-                let lines = output.components(separatedBy: .newlines)
-                
-                for line in lines {
-                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty, !trimmed.starts(with: "Snapshot dates") else { continue }
-                    
-                    let formatted = Self.formatSnapshotDate(trimmed)
-                    snapshots.append(
-                        TimeMachineSnapshot(
-                            id: trimmed,
-                            snapshotName: "com.apple.TimeMachine.\(trimmed).local",
-                            dateString: trimmed,
-                            formattedDate: formatted,
-                            isPurgeable: true,
-                            isSelected: false
-                        )
-                    )
+        await Task.detached(priority: .userInitiated) {
+            var byName: [String: TimeMachineSnapshot] = [:]
+            for volume in Self.volumes {
+                for snap in Self.diskutilSnapshots(volume: volume) where byName[snap.snapshotName] == nil {
+                    byName[snap.snapshotName] = snap
                 }
-                
-                if snapshots.isEmpty {
-                    snapshots = Self.fetchSnapshotsFallback()
-                }
-                
-                return snapshots
-            } catch {
-                return Self.fetchSnapshotsFallback()
+            }
+            // tmutil also sees Time Machine snapshots diskutil cannot read without Full Disk Access.
+            for snap in Self.tmutilSnapshots() where byName[snap.snapshotName] == nil {
+                byName[snap.snapshotName] = snap
+            }
+            return byName.values.sorted { a, b in
+                if a.isRemovable != b.isRemovable { return a.isRemovable }
+                return a.dateString > b.dateString
             }
         }.value
     }
-    
-    private static func fetchSnapshotsFallback() -> [TimeMachineSnapshot] {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-        process.arguments = ["listlocalsnapshots", "/"]
-        
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = Pipe()
-        
-        do {
-            try process.run()
-            process.waitUntilExit()
-            
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            guard let output = String(data: data, encoding: .utf8) else { return [] }
-            
-            var snapshots: [TimeMachineSnapshot] = []
-            let lines = output.components(separatedBy: .newlines)
-            
-            for line in lines {
-                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard trimmed.contains("com.apple.TimeMachine.") else { continue }
-                
-                let cleaned = trimmed
-                    .replacingOccurrences(of: "com.apple.TimeMachine.", with: "")
-                    .replacingOccurrences(of: ".local", with: "")
-                
-                let formatted = formatSnapshotDate(cleaned)
-                snapshots.append(
-                    TimeMachineSnapshot(
-                        id: cleaned,
-                        snapshotName: trimmed,
-                        dateString: cleaned,
-                        formattedDate: formatted,
-                        isPurgeable: true,
-                        isSelected: false
-                    )
-                )
-            }
-            return snapshots
-        } catch {
+
+    private static func diskutilSnapshots(volume: String) -> [TimeMachineSnapshot] {
+        guard let result = run("/usr/sbin/diskutil", ["apfs", "listSnapshots", volume, "-plist"]),
+              result.status == 0,
+              let plist = try? PropertyListSerialization.propertyList(from: result.stdout, format: nil) as? [String: Any],
+              let list = plist["Snapshots"] as? [[String: Any]] else {
             return []
         }
-    }
-    
-    private static func formatSnapshotDate(_ dateString: String) -> String {
-        let parts = dateString.split(separator: "-")
-        guard parts.count >= 4 else { return dateString }
-        let year = parts[0]
-        let month = parts[1]
-        let day = parts[2]
-        let timePart = parts[3]
-        
-        if timePart.count == 6 {
-            let hour = timePart.prefix(2)
-            let minute = timePart.dropFirst(2).prefix(2)
-            let second = timePart.suffix(2)
-            return "\(year)-\(month)-\(day) at \(hour):\(minute):\(second)"
+        return list.compactMap { entry in
+            guard let name = entry["SnapshotName"] as? String else { return nil }
+            let purgeable = entry["Purgeable"] as? Bool ?? false
+            return makeSnapshot(name: name, purgeable: purgeable, volume: volume)
         }
-        return "\(year)-\(month)-\(day) \(timePart)"
     }
-    
+
+    private static func tmutilSnapshots() -> [TimeMachineSnapshot] {
+        guard let result = run("/usr/bin/tmutil", ["listlocalsnapshots", "/"]), result.status == 0 else { return [] }
+        return String(decoding: result.stdout, as: UTF8.self)
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.hasPrefix(tmPrefix) }
+            .map { makeSnapshot(name: $0, purgeable: true, volume: "/System/Volumes/Data") }
+    }
+
+    private static func makeSnapshot(name: String, purgeable: Bool, volume: String) -> TimeMachineSnapshot {
+        if name.hasPrefix(tmPrefix) {
+            // com.apple.TimeMachine.2026-12-09-101500.local (older macOS adds no suffix or a different one)
+            var date = String(name.dropFirst(tmPrefix.count))
+            if let dot = date.firstIndex(of: ".") { date = String(date[..<dot]) }
+            return TimeMachineSnapshot(id: name, snapshotName: name, dateString: date,
+                                       formattedDate: formatSnapshotDate(date), isPurgeable: purgeable,
+                                       kind: .timeMachine, volume: volume)
+        }
+        let kind: TimeMachineSnapshot.Kind = name.hasPrefix("com.apple.os.update") || name.hasPrefix("com.apple.bless") ? .system : .other
+        return TimeMachineSnapshot(id: name, snapshotName: name, dateString: "", formattedDate: "",
+                                   isPurgeable: purgeable, kind: kind, volume: volume)
+    }
+
+    static func formatSnapshotDate(_ dateString: String) -> String {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd-HHmmss"
+        guard let date = parser.date(from: dateString) else { return dateString }
+        return date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private static func isValidSnapshotDate(_ s: String) -> Bool {
+        s.range(of: #"^\d{4}-\d{2}-\d{2}-\d{6}$"#, options: .regularExpression) != nil
+    }
+
+    /// Deletes one local Time Machine snapshot. Asks for an administrator password when macOS requires it.
     public func deleteSnapshot(dateString: String) async -> Result<Void, TimeMachineError> {
-        let task = Task.detached(priority: .userInitiated) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-            process.arguments = ["deletelocalsnapshots", dateString]
-            
-            let errPipe = Pipe()
-            process.standardError = errPipe
-            
-            do {
-                try process.run()
-                process.waitUntilExit()
-                
-                if process.terminationStatus == 0 {
-                    return Result<Void, TimeMachineError>.success(())
-                } else {
-                    let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
-                    let msg = String(data: errData, encoding: .utf8) ?? "Failed with exit code \(process.terminationStatus)"
-                    return Result<Void, TimeMachineError>.failure(.executionFailed(msg.trimmingCharacters(in: .whitespacesAndNewlines)))
-                }
-            } catch {
-                return Result<Void, TimeMachineError>.failure(.executionFailed(error.localizedDescription))
-            }
+        guard Self.isValidSnapshotDate(dateString) else {
+            return .failure(.executionFailed("Not a Time Machine snapshot date: \(dateString)"))
         }
-        return await task.value
+        return await Self.runTmutil(["deletelocalsnapshots", dateString])
     }
-    
-    public func thinSnapshots(amountBytes: Int64 = 10_000_000_000) async -> Result<Void, TimeMachineError> {
-        let task = Task.detached(priority: .userInitiated) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-            process.arguments = ["thinlocalsnapshots", "/", "\(amountBytes)", "4"]
-            
-            let errPipe = Pipe()
-            process.standardError = errPipe
-            
-            do {
-                try process.run()
-                process.waitUntilExit()
-                
-                if process.terminationStatus == 0 {
-                    return Result<Void, TimeMachineError>.success(())
-                } else {
-                    let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
-                    let msg = String(data: errData, encoding: .utf8) ?? "Failed with status \(process.terminationStatus)"
-                    return Result<Void, TimeMachineError>.failure(.executionFailed(msg.trimmingCharacters(in: .whitespacesAndNewlines)))
-                }
-            } catch {
-                return Result<Void, TimeMachineError>.failure(.executionFailed(error.localizedDescription))
+
+    /// Removes every purgeable local Time Machine snapshot (tmutil thinning at the most urgent level).
+    public func thinAllSnapshots() async -> Result<Void, TimeMachineError> {
+        await Self.runTmutil(["thinlocalsnapshots", "/", "999999999999999", "1"])
+    }
+
+    private static func runTmutil(_ args: [String]) async -> Result<Void, TimeMachineError> {
+        await Task.detached(priority: .userInitiated) {
+            guard let first = run("/usr/bin/tmutil", args) else {
+                return .failure(.executionFailed("Could not run tmutil."))
             }
+            if first.status == 0 { return .success(()) }
+
+            // Deleting snapshots needs root on recent macOS: retry through the standard admin prompt.
+            let command = (["/usr/bin/tmutil"] + args).joined(separator: " ")
+            let script = "do shell script \"\(command)\" with administrator privileges"
+            guard let elevated = run("/usr/bin/osascript", ["-e", script]) else {
+                return .failure(.executionFailed(first.errorText))
+            }
+            if elevated.status == 0 { return .success(()) }
+            if elevated.errorText.contains("-128") { return .failure(.cancelled) }
+            return .failure(.executionFailed(elevated.errorText.isEmpty ? first.errorText : elevated.errorText))
+        }.value
+    }
+
+    private struct ProcessResult {
+        let status: Int32
+        let stdout: Data
+        let stderr: Data
+        var errorText: String {
+            let err = String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !err.isEmpty { return err }
+            let out = String(decoding: stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return out.isEmpty ? "Failed with exit code \(status)" : out
         }
-        return await task.value
+    }
+
+    private static func run(_ path: String, _ args: [String]) -> ProcessResult? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = args
+        let out = Pipe(), err = Pipe()
+        process.standardOutput = out
+        process.standardError = err
+        do {
+            try process.run()
+            let stdout = out.fileHandleForReading.readDataToEndOfFile()
+            let stderr = err.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return ProcessResult(status: process.terminationStatus, stdout: stdout, stderr: stderr)
+        } catch {
+            return nil
+        }
     }
 }
